@@ -1,4 +1,4 @@
-package com.server.spring.ws.el.model;
+package com.server.spring.ws.el.entity;
 
 
 import jakarta.persistence.*;
@@ -7,7 +7,8 @@ import lombok.*;
 import java.util.UUID;
 
 @Entity
-@Data
+@Getter
+@Setter
 @EqualsAndHashCode
 @ToString
 @AllArgsConstructor

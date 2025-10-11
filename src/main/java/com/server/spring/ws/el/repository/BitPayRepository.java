@@ -1,6 +1,6 @@
 package com.server.spring.ws.el.repository;
 
-import com.server.spring.ws.el.model.BitPay;
+import com.server.spring.ws.el.entity.BitPay;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;

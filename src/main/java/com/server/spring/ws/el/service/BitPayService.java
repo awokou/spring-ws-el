@@ -1,11 +1,12 @@
 package com.server.spring.ws.el.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.server.spring.ws.el.dto.BitPayDto;
-import com.server.spring.ws.el.model.BitPay;
+import com.server.spring.ws.el.entity.BitPay;
 import com.server.spring.ws.el.repository.BitPayRepository;
-import lombok.extern.slf4j.Slf4j;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -23,17 +24,19 @@ import org.springframework.web.client.RestTemplate;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
-import static java.lang.String.format;
+
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.nio.file.Files.write;
 
 @Service
-@Slf4j
 public class BitPayService {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(BitPayService.class);
 
     private final RestTemplate restTemplate;
     private final BitPayRepository bitPayRepository;
@@ -49,6 +52,10 @@ public class BitPayService {
         this.bitPayRepository = bitPayRepository;
     }
 
+    /**
+     *
+     * @return
+     */
     public List<BitPayDto> getAllBitPay() {
         return bitPayRepository.findAll()
                 .stream()
@@ -56,6 +63,11 @@ public class BitPayService {
                 .toList();
     }
 
+    /**
+     *
+     * @param code
+     * @return
+     */
     public List<BitPayDto> getAllBitPayByCode(String code) {
         return bitPayRepository.findByCodeContaining(code)
                 .stream()
@@ -63,6 +75,10 @@ public class BitPayService {
                 .toList();
     }
 
+    /**
+     *
+     * @throws IOException
+     */
     public void getRestTemplate() throws IOException {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -70,14 +86,18 @@ public class BitPayService {
         ParameterizedTypeReference<List<BitPayDto>> responseType = new ParameterizedTypeReference<List<BitPayDto>>() {};
         ResponseEntity<List<BitPayDto>> response = restTemplate.exchange(baseURL, HttpMethod.GET, requestEntity, responseType);
         List<BitPayDto> bitPays = response.getBody();
-        log.info("Reponse 1: " ,bitPays);
+        LOGGER.info("Reponse 1: {}" ,bitPays);
         if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
             persistFileBitPayToJson(bitPays);
         } else {
-            write(Path.of(format("", baseURL)), null, UTF_8);
+            write(Path.of(baseURL), null, UTF_8);
         }
     }
 
+    /**
+     *
+     * @throws IOException
+     */
     public void getOkHttpClient() throws IOException {
         OkHttpClient client = new OkHttpClient();
         Request request = new Request.Builder()
@@ -91,17 +111,21 @@ public class BitPayService {
             ObjectMapper mapper = new ObjectMapper();
             List<BitPayDto> bitPays = mapper.readValue(responseBody, mapper.getTypeFactory().constructCollectionType(List.class, BitPayDto.class));
             persistFileBitPayToJson(bitPays);
-            log.info("Reponse 2 : " ,responseBody);
+            LOGGER.info("Reponse 2 : {}" ,responseBody);
         }
     }
 
+    /**
+     *
+     * @throws IOException
+     */
     public void getHttpClient() throws IOException {
         CloseableHttpClient httpClient = HttpClients.createDefault();
         HttpGet request = new HttpGet(baseURL);
         CloseableHttpResponse response = httpClient.execute(request);
         org.apache.http.HttpEntity entity = response.getEntity();
         String reponseBody = (entity != null) ? EntityUtils.toString(entity) : null;
-        log.info("Reponse 3 : " ,reponseBody);
+        LOGGER.info("Reponse 3 : {}" ,reponseBody);
         ObjectMapper mapper = new ObjectMapper();
         List<BitPayDto> bitPays = mapper.readValue(reponseBody,mapper.getTypeFactory().constructCollectionType(List.class, BitPayDto.class));
         persistFileBitPayToJson(bitPays);
@@ -110,6 +134,9 @@ public class BitPayService {
         httpClient.close();
     }
 
+    /**
+     *
+     */
     public void fetchAndSaveBitPay() {
         BitPay[] bitPays = restTemplate.getForObject(baseURL, BitPay[].class);
         if (bitPays != null) {
@@ -118,22 +145,26 @@ public class BitPayService {
                     .toList();
             if (!uniqueTodos.isEmpty()) {
                 bitPayRepository.saveAll(uniqueTodos);
-                log.info( "Nouveaux inséré.",uniqueTodos.size());
+                LOGGER.info( "Nouveaux inséré. {}",uniqueTodos.size());
             } else {
-                log.info("Aucun nouveau");
+                LOGGER.info("Aucun nouveau");
             }
         }
     }
 
-
+    /**
+     *
+     * @param bitPays
+     * @throws IOException
+     */
     private void persistFileBitPayToJson(List<BitPayDto> bitPays) throws IOException {
-        File file = new File( path);
+        File file = new File(path);
         if (file.exists()) {
-            file.delete();
+            Files.delete(file.toPath());
         }
         ObjectMapper mapper = new ObjectMapper();
         mapper.configure(JsonParser.Feature.ALLOW_UNQUOTED_FIELD_NAMES, true);
         mapper.writerWithDefaultPrettyPrinter().writeValue(file, bitPays);
-        log.info("Données sauvegardées dans le fichier : ", file.getAbsolutePath());
+        LOGGER.info("Données sauvegardées dans le fichier : {}", file.getAbsolutePath());
     }
 }
